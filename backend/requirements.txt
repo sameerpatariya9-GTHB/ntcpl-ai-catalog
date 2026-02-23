@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+sqlalchemy
+psycopg2-binary
+boto3
+pillow
+openpyxl
+python-multipart
+pydantic[email]
+celery==5.3.6
+redis==5.0.1

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>NTCPL-AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center">
+
+<div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-xl">
+    <h1 class="text-2xl font-bold mb-6 text-center">Image Catalog Generator</h1>
+
+    <input type="email" id="email" placeholder="Enter your email"
+        class="w-full border p-3 rounded mb-4">
+
+    <input type="file" id="fileInput" accept=".zip"
+        class="w-full border p-3 rounded mb-4">
+
+    <button onclick="startUpload()"
+        class="w-full bg-blue-600 text-white p-3 rounded hover:bg-blue-700">
+        Upload & Process
+    </button>
+
+    <div id="status" class="mt-6 text-center text-gray-700"></div>
+
+    <a id="downloadBtn"
+       class="hidden mt-4 block text-center bg-green-600 text-white p-3 rounded hover:bg-green-700">
+       Download Catalog
+    </a>
+</div>
+
+<script>
+const API_BASE = "http://13.53.192.251:8000/api/uploads";
+
+async function startUpload() {
+    const email = document.getElementById("email").value;
+    const file = document.getElementById("fileInput").files[0];
+    const statusDiv = document.getElementById("status");
+    const downloadBtn = document.getElementById("downloadBtn");
+
+    if (!email || !file) {
+        alert("Email and ZIP file required.");
+        return;
+    }
+
+    statusDiv.innerText = "Initializing upload...";
+    downloadBtn.classList.add("hidden");
+
+    try {
+        const initRes = await fetch(`${API_BASE}/init`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                email: email,
+                filename: file.name,
+                content_type: file.type || "application/zip",
+                file_size: file.size
+            })
+        });
+
+        if (!initRes.ok) throw new Error("Init failed");
+
+        const initData = await initRes.json();
+        const { upload_url, job_id } = initData;
+
+        statusDiv.innerText = "Uploading file...";
+
+        const uploadRes = await fetch(upload_url, {
+            method: "PUT",
+            headers: {
+                "Content-Type": file.type || "application/zip"
+            },
+            body: file
+        });
+
+        if (!uploadRes.ok) throw new Error("Upload failed");
+
+        statusDiv.innerText = "Confirming upload...";
+
+        const completeRes = await fetch(`${API_BASE}/complete`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ job_id })
+        });
+
+        if (!completeRes.ok) throw new Error("Complete failed");
+
+        statusDiv.innerText = "Processing...";
+        pollStatus(job_id);
+
+    } catch (err) {
+        statusDiv.innerText = "Error: " + err.message;
+    }
+}
+
+async function pollStatus(job_id) {
+    const statusDiv = document.getElementById("status");
+    const downloadBtn = document.getElementById("downloadBtn");
+
+    const interval = setInterval(async () => {
+        try {
+            const res = await fetch(`${API_BASE}/status/${job_id}`);
+            const data = await res.json();
+
+            if (data.status === "completed") {
+                clearInterval(interval);
+                statusDiv.innerText = "Processing completed!";
+
+                const resultRes = await fetch(`${API_BASE}/result/${job_id}`);
+                const resultData = await resultRes.json();
+
+                downloadBtn.href = resultData.result_url;
+                downloadBtn.classList.remove("hidden");
+            }
+
+            if (data.status === "failed") {
+                clearInterval(interval);
+                statusDiv.innerText = "Processing failed.";
+            }
+        } catch (err) {
+            clearInterval(interval);
+            statusDiv.innerText = "Error checking status.";
+        }
+    }, 3000);
+}
+</script>
+
+</body>
+</html>

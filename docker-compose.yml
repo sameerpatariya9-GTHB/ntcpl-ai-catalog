@@ -1,0 +1,32 @@
+version: "3.9"
+
+services:
+  backend:
+    build: ./backend
+    container_name: image_catalog_backend
+    ports:
+      - "8000:8000"
+    depends_on:
+      - redis
+    environment:
+      DATABASE_URL: postgresql://catalog_user:StrongCatalogPass123@host.docker.internal:5432/image_catalog
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: always
+
+  worker:
+    build: ./backend
+    container_name: image_catalog_worker
+    command: celery -A app.celery_app.celery_app worker --loglevel=info
+    depends_on:
+      - redis
+    environment:
+      DATABASE_URL: postgresql://catalog_user:StrongCatalogPass123@host.docker.internal:5432/image_catalog
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: always
+
+  redis:
+    image: redis:7
+    container_name: image_catalog_redis
+    restart: always

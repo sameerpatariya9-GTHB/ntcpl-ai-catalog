@@ -1,0 +1,33 @@
+# Environment files
+.env
+*.env
+
+# Python
+__pycache__/
+*.pyc
+
+# Node
+node_modules/
+
+# Frontend build output
+frontend/dist/
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+
+# Backup files
+*.save
+*.save.*
+
+# Test artifacts
+*.zip
+test_zip/
+
+# Temporary JSON files
+complete.json
+response.json
+backend/*.json
+frontend/*.json
